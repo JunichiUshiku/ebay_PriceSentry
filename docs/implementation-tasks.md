@@ -3,6 +3,7 @@
 > 要件定義書 `docs/ebay_price_sentry_requirements_v0.1.md` を、実装タスクと現在ステータスに落とし込んだ管理ドキュメント。
 
 **作成日:** 2026-05-21
+**最終更新日:** 2026-12-06（永続化まわりの記述を実装に合わせて修正）
 **調査範囲:** `app/`, `lib/`, `docs/`, `package.json`
 **主な参照元:**
 - `docs/ebay_price_sentry_requirements_v0.1.md`
@@ -30,7 +31,7 @@
 | eBay認証/同期 | 仮 | `.env.local` 保存、GetUser診断、GetMyeBaySelling同期は実装 |
 | Browse API監視 | 未 | 競合検索・ライバル採用は未実装 |
 | 価格計算/ガード | 仮 | 純粋関数と一部テストあり |
-| 永続化 | 仮 | 開発用JSONのみ。DB設計は未実装 |
+| 永続化 | 仮 | Supabase開発DBに全テーブルの初期設計を適用済み。読み書きは `listing_settings`/`listing_cache` のみ接続（DB未設定時は開発用JSONにフォールバック）。ログ・承認キュー・競合スナップショット・グローバル設定は未接続 |
 | 承認/更新 | 仮 | UI上の状態変更のみ。Trading API更新は未実装 |
 | AI判定 | 仮 | 型/信頼度表示/ガードの一部のみ |
 | テスト | 仮 | Vitestで価格計算とURL解析の一部のみ |
@@ -114,10 +115,10 @@
 | 仮 | X-07 | テスト基盤 | ガード網羅、APIマッピング、候補フィルタ、永続化、UI操作、E2Eを追加する | Vitest、lint、typecheck、buildスクリプトは存在。 |
 | 未 | X-08 | CI | lint/typecheck/test/buildをCIで実行する | `.github/workflows` は確認できない。 |
 | 仮 | X-09 | 外部確認環境 | 固定URL運用、起動手順、検証チェックリストを文書化する | ngrok設定とNext dev/ngrok起動は確認済み。 |
-| 未 | X-10 | ユーザー認証/マルチテナント分離 | Supabase Auth、全テーブルの `user_id`、RLS、Service Roleを使うバックグラウンド処理のユーザー指定を実装する | 現在のアプリにユーザー認証、`user_id`、RLSは確認できない。 |
+| 仮 | X-10 | ユーザー認証/マルチテナント分離 | Supabase Auth（ログイン）、ログインユーザーIDでのDBアクセス、Service Roleを使うバックグラウンド処理のユーザー指定を実装する | 全テーブルに `user_id` があり、開発DBでは `auth.uid() = user_id` のRLSを有効化済み。アプリ側はログイン未実装で、固定の `APP_USER_ID`（`lib/server/listing-persistence.ts`）を使用。 |
 | 未 | X-11 | シークレット管理 | Cert ID、Refresh Token、Service Role Key等をGoogle Secret Manager/Vercel環境変数に分離し、DBには参照IDのみ保存する | 現状は開発用 `.env.local` 読み書きが中心。Secret Manager連携は確認できない。 |
 | 仮 | X-12 | OAuth/トークンライフサイクル管理 | Authorization Code Grant、state検証、Application Token/Access Tokenのキャッシュ、期限切れ再認可通知を実装する | Refresh TokenからAccess Tokenを取得する処理はあるが、OAuth認可フローや期限管理は未実装。 |
-| 未 | X-13 | 本番インフラ/デプロイ基盤 | Vercel、Supabase PostgreSQL、Drizzle ORM、Cloud Run Jobs、Cloud Scheduler、Cloud Tasksの本番構成を実装する | Next.jsアプリと開発用JSONはあるが、本番DB/ORM/ワーカー/スケジューラ構成は確認できない。 |
+| 仮 | X-13 | 本番インフラ/デプロイ基盤 | Vercel、本番用Supabase PostgreSQL、Cloud Run Jobs、Cloud Scheduler、Cloud Tasksの本番構成を実装する | Drizzle ORM（`lib/server/db/`、`drizzle/`）と開発用Supabaseは導入済み。本番DB/デプロイ/ワーカー/スケジューラ構成は未実装。 |
 | 未 | X-14 | 通知/保持期限/データ管理 | アプリ内/メール/Slack/Discord通知、ログ保持期限、承認待ち期限、CSVエクスポート、アカウント削除を実装する | 設定画面に通知/データ管理UIはあるが、処理は視覚要素中心。 |
 | 未 | X-15 | 同時実行制御/運用ポリシー | `scheduler_lock`、古いロックの強制解放、ユーザー単位またはリスティング単位キュー、APIエラー時の延期/再試行を実装する | ロック、キュー、ジョブ並列処理、運用ログは確認できない。 |
 
@@ -135,7 +136,7 @@
 
 ## 推奨する次の実装順
 
-1. **P1-04 / X-01 / X-02:** 出品同期データとローカル設定を壊さず保存できる永続化基盤を作る。
+1. **P1-04 / X-01 / X-02:** 永続化基盤の残りを仕上げる（出品同期データとローカル設定のDB保存は実装済み。残りはグローバル設定の保存と設定統合ルール）。
 2. **P1-05〜P1-07:** Browse API検索、候補フィルタ、ライバル採用を実装する。
 3. **P1-10〜P1-12:** 監視実行フローをサーバー側に移し、ログと競合スナップショットを保存する。
 4. **P2-01〜P2-05:** 承認キューと手動承認更新を永続化し、`ReviseInventoryStatus` に接続する。

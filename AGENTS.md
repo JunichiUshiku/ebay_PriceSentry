@@ -3,7 +3,7 @@
 ## Project
 
 - Project name: `ebay-price-sentry`
-- Repository path: `/Users/jushi/ツール開発/ebay_PriceSentry`
+- Repository path: `/Users/jushiku/ebayツール/ebay_PriceSentry`
 - Note: this folder is now the project repository. The previous temporary folder name `名称未設定フォルダ` should not be used for new work.
 
 ## Commands
